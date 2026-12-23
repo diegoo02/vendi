@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2b201b">
+<title>Vendí · La Parecita</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <img src="icono-192.png" alt="" width="40" height="40">
+  <h1>Vendí</h1>
+  <button id="estado" type="button" aria-live="polite"></button>
+</header>
+
+<main id="conectar" hidden>
+  <h2>Conectar con la planilla</h2>
+  <p>Se hace una sola vez en cada celular, con internet.</p>
+  <form id="form-conectar">
+    <label>Link de conexión
+      <input id="c-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/…/exec" required>
+    </label>
+    <label id="l-clave">Clave
+      <input id="c-clave" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <p class="error" id="c-error" role="alert"></p>
+    <button class="principal" id="c-ok">Conectar</button>
+  </form>
+</main>
+
+<main id="vender" hidden>
+  <nav id="categorias" aria-label="Categorías"></nav>
+  <div id="productos"></div>
+</main>
+
+<footer id="barra" hidden><button class="principal" id="abrir" type="button"></button></footer>
+
+<dialog id="d-venta" aria-labelledby="t-venta">
+  <div class="cab"><h2 id="t-venta">Venta</h2><button type="button" class="cerrar" data-cerrar>Seguir agregando</button></div>
+  <div id="items"></div>
+  <fieldset><legend>¿Cómo pagó?</legend><div class="chips" id="pagos"></div></fieldset>
+  <details id="mas">
+    <summary>Cliente y nota (opcional)</summary>
+    <label>Cliente <input id="v-cliente" autocomplete="off" maxlength="80"></label>
+    <label class="tilde"><input type="checkbox" id="v-empresa"> Es una empresa</label>
+    <label>Nota <input id="v-nota" autocomplete="off" maxlength="300"></label>
+  </details>
+  <button class="principal" id="guardar" type="button"></button>
+</dialog>
+
+<dialog id="d-historial" aria-labelledby="t-historial">
+  <div class="cab"><h2 id="t-historial">Anotadas en este celular</h2><button type="button" class="cerrar" data-cerrar>Cerrar</button></div>
+  <p id="h-estado"></p>
+  <button type="button" class="secundario" id="actualizar">Subir y actualizar ahora</button>
+  <div id="historial"></div>
+  <button type="button" class="secundario" id="compartir">Conectar otro celular</button>
+  <p id="h-aviso" role="status"></p>
+</dialog>
+
+<div id="aviso" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
