@@ -44,6 +44,16 @@
   <div class="cab"><h2 id="t-venta">Revisá la venta</h2><button type="button" class="cerrar" data-cerrar>Volver</button></div>
   <div id="items"></div>
   <fieldset><legend>¿Cómo pagó?</legend><div class="chips" id="pagos"></div></fieldset>
+  <details id="ajustes">
+    <summary id="t-ajustes">Ajustes</summary>
+    <div class="chips" id="porcentajes"></div>
+    <div class="dos">
+      <label>Descuento en pesos <input id="d-monto" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label>O dejalo en <input id="d-total" inputmode="numeric" autocomplete="off" placeholder="Total final"></label>
+    </div>
+    <div id="d-productos"><p>Se aplica a:</p><div id="d-lista"></div></div>
+    <p id="d-resumen" role="status"></p>
+  </details>
   <details id="mas">
     <summary>Cliente y nota (opcional)</summary>
     <label>Cliente <input id="v-cliente" autocomplete="off" maxlength="80"></label>

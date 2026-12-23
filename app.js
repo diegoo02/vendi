@@ -16,6 +16,8 @@ const guardar = (clave, valor) => localStorage.setItem('vendi.' + clave, JSON.st
 
 let carrito = [];
 let pago = '';
+let descuento = null; // { porcentaje } o { monto }
+let sinDescuento = new Set(); // Productos de la venta que quedan afuera del descuento.
 let categoria = 'Todo';
 let subiendo = false;
 let ultimoError = '';
@@ -25,6 +27,45 @@ const pesos = (n) => '$' + Math.round(n).toLocaleString('es-AR');
 const nuevoId = () => crypto.randomUUID();
 const totalItem = (i) => i.cantidad * (i.precio + (i.grabado || 0));
 const total = (items) => items.reduce((s, i) => s + totalItem(i), 0);
+
+// ---------- Descuento ----------
+const conDescuento = () => carrito.filter((i) => !sinDescuento.has(i));
+// El grabado se paga aparte: el descuento nunca puede comerse más que el precio de los productos.
+const topeDescuento = () => conDescuento().reduce((s, i) => s + i.cantidad * i.precio, 0);
+function montoDescuento() {
+  if (!descuento) return 0;
+  const pedido = descuento.porcentaje ? Math.round(total(conDescuento()) * descuento.porcentaje / 100) : descuento.monto;
+  return Math.min(pedido, topeDescuento());
+}
+const totalFinal = () => total(carrito) - montoDescuento();
+
+// Reparte el descuento en los precios por unidad, sin centavos, para que la planilla sume el total exacto.
+function repartir(items, elegidos, monto) {
+  const base = elegidos.reduce((s, i) => s + i.cantidad * i.precio, 0);
+  if (!monto || !base) return items.map((i) => ({ ...i }));
+  let resto = monto;
+  const filas = items.map((i) => {
+    if (!elegidos.includes(i)) return { item: { ...i }, entra: false };
+    const baja = Math.floor((monto * i.precio) / base);
+    resto -= baja * i.cantidad;
+    return { item: { ...i, precio: i.precio - baja }, entra: true };
+  });
+  while (resto > 0) {
+    const posibles = filas.filter((f) => f.entra && f.item.precio > 0);
+    const fila = posibles.find((f) => f.item.cantidad === 1 && f.item.precio >= resto)
+      || posibles.reduce((a, b) => (b.item.precio > a.item.precio ? b : a));
+    const baja = Math.min(resto, fila.item.precio);
+    if (fila.item.cantidad === 1) fila.item.precio -= baja;
+    else {
+      // Los pesos que no se pueden dividir van a una sola unidad, en su propia fila.
+      fila.item.cantidad--;
+      filas.splice(filas.indexOf(fila) + 1, 0, { item: { ...fila.item, cantidad: 1, precio: fila.item.precio - baja }, entra: true });
+    }
+    resto -= baja;
+  }
+  return filas.map((f) => f.item);
+}
+
 const hoy = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
@@ -166,8 +207,9 @@ function pintarProductos() {
 function pintarBarra() {
   const n = carrito.reduce((s, i) => s + i.cantidad, 0);
   $('barra').hidden = !n;
+  if (!n) limpiarDescuento();
   $('vaciar').textContent = 'Vaciar';
-  $('abrir').textContent = `Ver venta (${n}) · ${pesos(total(carrito))}`;
+  $('abrir').textContent = `Ver venta (${n}) · ${pesos(totalFinal())}`;
 }
 
 function agregar(p) {
@@ -194,6 +236,7 @@ function vaciar() {
     return;
   }
   carrito = [];
+  limpiarDescuento();
   pintarProductos();
   pintarBarra();
 }
@@ -241,15 +284,53 @@ function pintarVenta() {
 }
 
 function pintarTotales() {
-  $('guardar').textContent = 'Guardar venta · ' + pesos(total(carrito));
+  $('guardar').textContent = 'Guardar venta · ' + pesos(totalFinal());
+  pintarDescuento();
   pintarBarra();
 }
 
+function limpiarDescuento() {
+  descuento = null;
+  sinDescuento = new Set();
+  $('ajustes').open = false;
+}
+
+function pintarDescuento() {
+  const monto = montoDescuento();
+  const base = total(conDescuento());
+  $('t-ajustes').textContent = monto ? 'Ajustes ✓' : 'Ajustes';
+  $('porcentajes').replaceChildren(...[5, 10, 15].map((n) => {
+    const b = el('button', { type: 'button', onclick: () => { descuento = descuento?.porcentaje === n ? null : { porcentaje: n }; pintarTotales(); } },
+      el('b', { textContent: n + '%' }), el('span', { textContent: '−' + pesos(Math.min(Math.round(base * n / 100), topeDescuento())) }));
+    b.setAttribute('aria-pressed', descuento?.porcentaje === n);
+    return b;
+  }));
+  // No se pisa el campo que se está escribiendo.
+  if (document.activeElement !== $('d-monto')) $('d-monto').value = monto ? monto.toLocaleString('es-AR') : '';
+  if (document.activeElement !== $('d-total')) $('d-total').value = monto ? totalFinal().toLocaleString('es-AR') : '';
+  $('d-resumen').textContent = monto ? `${pesos(total(carrito))} − ${pesos(monto)} = ${pesos(totalFinal())}` : 'Sin descuento';
+  $('d-productos').hidden = carrito.length < 2;
+  $('d-lista').replaceChildren(...carrito.map((i) => el('label', { className: 'tilde' },
+    el('input', { type: 'checkbox', checked: !sinDescuento.has(i), onchange() {
+      if (this.checked) sinDescuento.delete(i); else sinDescuento.add(i);
+      pintarTotales();
+    } }), `${i.cantidad} ${i.producto.trim()}`)));
+}
+
+function escribirDescuento(monto) {
+  descuento = monto > 0 ? { monto } : null;
+  pintarTotales();
+}
+const numero = (campo) => Number(campo.value.replace(/\D/g, '').slice(0, 9));
+
 function guardarVenta() {
   if (!carrito.length) return;
+  const rebaja = montoDescuento();
+  const notas = [$('v-nota').value.trim()];
+  if (rebaja) notas.unshift(`Descuento de ${pesos(rebaja)} (la venta pasó de ${pesos(total(carrito))} a ${pesos(totalFinal())})`);
   const venta = {
-    id: nuevoId(), fecha: hoy(), items: carrito, pago,
-    cliente: $('v-cliente').value.trim(), tipoCliente: $('v-empresa').checked ? 'Empresa' : 'Particular', nota: $('v-nota').value.trim(),
+    id: nuevoId(), fecha: hoy(), items: repartir(carrito, conDescuento(), rebaja), pago,
+    cliente: $('v-cliente').value.trim(), tipoCliente: $('v-empresa').checked ? 'Empresa' : 'Particular', nota: notas.filter(Boolean).join('. '),
   };
   try {
     encolar({ tipo: 'venta', venta });
@@ -259,6 +340,7 @@ function guardarVenta() {
   }
   guardar('historial', [{ id: venta.id, hora: Date.now(), items: venta.items, cliente: venta.cliente, pago }, ...leer('historial', [])].slice(0, MAX_HISTORIAL));
   carrito = [];
+  limpiarDescuento();
   pago = '';
   $('v-cliente').value = $('v-nota').value = '';
   $('v-empresa').checked = $('mas').open = false;
@@ -266,6 +348,16 @@ function guardarVenta() {
   avisar(navigator.onLine ? 'Venta guardada' : 'Venta guardada en el celular. Se sube cuando haya señal.');
   pintar();
   subir();
+}
+
+// Junta las filas que el descuento haya separado.
+function resumir(items) {
+  const cuenta = new Map();
+  for (const i of items) {
+    const nombre = i.producto.trim() + (i.grabado ? ' con grabado' : '');
+    cuenta.set(nombre, (cuenta.get(nombre) || 0) + i.cantidad);
+  }
+  return [...cuenta].map(([nombre, n]) => `${n} ${nombre}`).join(', ');
 }
 
 function pintarHistorial() {
@@ -278,7 +370,7 @@ function pintarHistorial() {
     const op = cola.find((o) => o.tipo === 'venta' && o.venta.id === v.id);
     const estado = v.anulada ? 'Anulada' : op?.error ? 'No se pudo anotar: ' + op.error : op ? 'Falta subir' : 'En la planilla';
     const fila = el('div', { className: 'reg' }, el('div', {},
-      el('p', { textContent: v.items.map((i) => `${i.cantidad} ${i.producto.trim()}${i.grabado ? ' con grabado' : ''}`).join(', ') }),
+      el('p', { textContent: resumir(v.items) }),
       el('small', { className: op?.error && !v.anulada ? 'mal' : '', textContent: [pesos(total(v.items)), v.cliente, v.pago, fecha(v.hora), estado].filter(Boolean).join(' · ') })));
     if (!v.anulada) fila.append(el('button', { type: 'button', textContent: 'Anular', onclick: function () { anular(v.id, this); } }));
     return fila;
@@ -357,8 +449,14 @@ async function compartir() {
 // ---------- Arranque ----------
 $('form-conectar').addEventListener('submit', conectar);
 $('c-url').addEventListener('input', revisarLink);
-$('abrir').onclick = () => { pintarVenta(); $('d-venta').showModal(); };
+$('abrir').onclick = () => { $('ajustes').open = false; pintarVenta(); $('d-venta').showModal(); };
 $('vaciar').onclick = vaciar;
+$('d-monto').oninput = () => escribirDescuento(numero($('d-monto')));
+$('d-total').oninput = () => {
+  const queda = numero($('d-total'));
+  escribirDescuento(queda ? total(carrito) - queda : 0);
+};
+$('d-monto').onblur = $('d-total').onblur = () => setTimeout(pintarDescuento);
 $('guardar').onclick = guardarVenta;
 $('estado').onclick = () => { pintarHistorial(); $('h-aviso').textContent = ''; $('d-historial').showModal(); };
 $('actualizar').onclick = () => subir();
