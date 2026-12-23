@@ -35,16 +35,19 @@ input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; min-h
 .chips button[aria-pressed=true], #categorias button[aria-pressed=true] { background: var(--algarrobo); border-color: var(--algarrobo); color: #fff; font-weight: 600; }
 
 #productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px; }
-.prod { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 96px; padding: 12px; text-align: left; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; }
-.prod:active { background: #fffaf0; }
-.prod b { font-weight: 600; line-height: 1.2; padding-right: 22px; overflow-wrap: anywhere; }
-.prod span { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; color: var(--suave); font-variant-numeric: tabular-nums; }
-.prod .poco { color: var(--rojo); font-weight: 600; }
-.prod.elegido { border: 2px solid var(--algarrobo); padding: 11px; }
-.prod i { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--algarrobo); color: #fff; font: 600 14px/24px 'DM Sans', sans-serif; text-align: center; }
+.prod { display: flex; flex-direction: column; min-height: 112px; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; box-shadow: 0 0 0 1px transparent; }
+.prod.elegido { border-color: var(--algarrobo); box-shadow: 0 0 0 1px var(--algarrobo); }
+.prod .nombre { flex: 1; display: flex; align-items: flex-start; width: 100%; padding: 12px 12px 4px; border: 0; background: none; text-align: left; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.pie { display: flex; justify-content: space-between; align-items: center; gap: 6px; height: 48px; padding: 0 12px; font-size: 14px; color: var(--suave); font-variant-numeric: tabular-nums; pointer-events: none; }
+.pie .poco { color: var(--rojo); font-weight: 600; }
+.pie.cuenta { padding: 0 4px 4px; pointer-events: auto; }
+.pie.cuenta b { font-size: 18px; color: var(--tinta); }
+.pie.cuenta button { width: 48px; height: 44px; border: 0; border-radius: 8px; background: var(--algarrobo); color: #fff; font-size: 22px; line-height: 1; }
 
-#barra { position: fixed; inset: auto 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--crema); border-top: 1px solid var(--linea); }
+#barra { display: flex; justify-content: center; gap: 8px; position: fixed; inset: auto 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--crema); border-top: 1px solid var(--linea); }
 .principal { display: block; width: 100%; max-width: 608px; margin: 0 auto; min-height: 56px; padding: 10px 16px; border: 0; border-radius: 10px; background: var(--tinta); color: var(--crema); font-size: 18px; font-weight: 600; }
+#barra .principal { margin: 0; flex: 1; }
+#vaciar { min-width: 92px; border: 1px solid var(--algarrobo); border-radius: 10px; background: transparent; color: var(--algarrobo); font-weight: 600; }
 .principal:disabled { opacity: .55; }
 .secundario { width: 100%; min-height: 48px; border: 1px solid var(--algarrobo); border-radius: 10px; background: transparent; color: var(--algarrobo); font-weight: 600; }
 

@@ -1,6 +1,6 @@
 // Guarda la pantalla en el celular para que abra sin señal.
 // Al cambiar cualquier archivo, subir el número de versión.
-const CACHE = 'vendi-1';
+const CACHE = 'vendi-2';
 const ARCHIVOS = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'fraunces.woff2', 'dm-sans.woff2', 'icono-192.png', 'icono-512.png', 'icono-180.png'];
 
 self.addEventListener('install', (e) => {

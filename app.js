@@ -147,24 +147,53 @@ function pintarProductos() {
     .map((p) => {
       const elegidos = enCarrito(p.nombre);
       const q = quedan(p) - elegidos;
-      const b = el('button', { type: 'button', className: 'prod' + (elegidos ? ' elegido' : ''), onclick: () => agregar(p) },
-        el('b', { textContent: p.nombre.trim() }),
-        el('span', {}, el('span', { textContent: pesos(p.precio) }), el('span', { textContent: 'quedan ' + q, className: q <= 2 ? 'poco' : '' })));
-      if (elegidos) b.append(el('i', { textContent: elegidos }));
-      return b;
+      const nombre = p.nombre.trim();
+      const caja = el('div', { className: 'prod' + (elegidos ? ' elegido' : '') },
+        el('button', { type: 'button', className: 'nombre', textContent: nombre, onclick: () => agregar(p) }));
+      if (elegidos) {
+        const menos = el('button', { type: 'button', textContent: '−', onclick: () => sacar(p.nombre) });
+        menos.setAttribute('aria-label', 'Sacar un ' + nombre);
+        const mas = el('button', { type: 'button', textContent: '+', onclick: () => agregar(p) });
+        mas.setAttribute('aria-label', 'Sumar un ' + nombre);
+        caja.append(el('div', { className: 'pie cuenta' }, menos, el('b', { textContent: elegidos }), mas));
+      } else {
+        caja.append(el('div', { className: 'pie' }, el('span', { textContent: pesos(p.precio) }), el('span', { textContent: 'quedan ' + q, className: q <= 2 ? 'poco' : '' })));
+      }
+      return caja;
     }));
 }
 
 function pintarBarra() {
   const n = carrito.reduce((s, i) => s + i.cantidad, 0);
   $('barra').hidden = !n;
-  $('abrir').textContent = `Cobrar ${pesos(total(carrito))} · ${n} ${n === 1 ? 'producto' : 'productos'}`;
+  $('vaciar').textContent = 'Vaciar';
+  $('abrir').textContent = `Ver venta (${n}) · ${pesos(total(carrito))}`;
 }
 
 function agregar(p) {
   const igual = carrito.find((i) => i.producto === p.nombre && !i.grabado);
   if (igual) igual.cantidad++;
   else carrito.push({ producto: p.nombre, detalle: '', cantidad: 1, precio: p.precio, grabado: 0 });
+  pintarProductos();
+  pintarBarra();
+}
+
+function sacar(nombre) {
+  // Primero se sacan los que no llevan grabado.
+  const item = carrito.find((i) => i.producto === nombre && !i.grabado) || carrito.find((i) => i.producto === nombre);
+  if (!item) return;
+  item.cantidad--;
+  if (!item.cantidad) carrito = carrito.filter((i) => i !== item);
+  pintarProductos();
+  pintarBarra();
+}
+
+function vaciar() {
+  if ($('vaciar').textContent === 'Vaciar') {
+    $('vaciar').textContent = '¿Seguro?';
+    return;
+  }
+  carrito = [];
   pintarProductos();
   pintarBarra();
 }
@@ -329,6 +358,7 @@ async function compartir() {
 $('form-conectar').addEventListener('submit', conectar);
 $('c-url').addEventListener('input', revisarLink);
 $('abrir').onclick = () => { pintarVenta(); $('d-venta').showModal(); };
+$('vaciar').onclick = vaciar;
 $('guardar').onclick = guardarVenta;
 $('estado').onclick = () => { pintarHistorial(); $('h-aviso').textContent = ''; $('d-historial').showModal(); };
 $('actualizar').onclick = () => subir();
@@ -342,4 +372,11 @@ window.addEventListener('online', subir);
 window.addEventListener('offline', pintarEstado);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) subir(); });
 setInterval(() => { if (!document.hidden && leer('cola', []).length) subir(); }, 30000);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  const habiaVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js');
+  // Cuando llega una versión nueva se recarga sola, salvo que haya una venta a medio cargar.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (habiaVersion && !carrito.length && !document.querySelector('dialog[open]')) location.reload();
+  });
+}
