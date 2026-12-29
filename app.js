@@ -19,6 +19,7 @@ let pago = '';
 let descuento = null; // { porcentaje } o { monto }
 let sinDescuento = new Set(); // Productos de la venta que quedan afuera del descuento.
 let categoria = 'Todo';
+let seleccionado = ''; // Producto tocado que todavía no se añadió.
 let subiendo = false;
 let ultimoError = '';
 
@@ -179,7 +180,7 @@ function pintarProductos() {
   const productos = leer('productos', []);
   const presentes = ['Todo', ...['Mates', 'Bombillas', 'Yerbas', 'Otros'].filter((c) => productos.some((p) => categoriaDe(p.nombre) === c))];
   $('categorias').replaceChildren(...presentes.map((c) => {
-    const b = el('button', { type: 'button', textContent: c, onclick: () => { categoria = c; pintarProductos(); } });
+    const b = el('button', { type: 'button', textContent: c, onclick: () => { categoria = c; seleccionado = ''; pintarProductos(); } });
     b.setAttribute('aria-pressed', c === categoria);
     return b;
   }));
@@ -189,17 +190,28 @@ function pintarProductos() {
       const elegidos = enCarrito(p.nombre);
       const q = quedan(p) - elegidos;
       const nombre = p.nombre.trim();
-      const caja = el('div', { className: 'prod' + (elegidos ? ' elegido' : '') },
-        el('button', { type: 'button', className: 'nombre', textContent: nombre, onclick: () => agregar(p) }));
+      const precio = el('span', { className: 'pie' }, el('span', { textContent: pesos(p.precio) }), el('span', { textContent: 'quedan ' + q, className: q <= 2 ? 'poco' : '' }));
+      const activo = seleccionado === p.nombre;
+      const caja = el('div', { className: 'prod' + (elegidos ? ' elegido' : activo ? ' activo' : '') });
       if (elegidos) {
         const menos = el('button', { type: 'button', textContent: '−', onclick: () => sacar(p.nombre) });
         menos.setAttribute('aria-label', 'Sacar un ' + nombre);
         const mas = el('button', { type: 'button', textContent: '+', onclick: () => agregar(p) });
         mas.setAttribute('aria-label', 'Sumar un ' + nombre);
-        caja.append(el('div', { className: 'pie cuenta' }, menos, el('b', { textContent: elegidos }), mas));
-      } else {
-        caja.append(el('div', { className: 'pie' }, el('span', { textContent: pesos(p.precio) }), el('span', { textContent: 'quedan ' + q, className: q <= 2 ? 'poco' : '' })));
+        caja.append(el('div', { className: 'nombre', textContent: nombre }),
+          el('div', { className: 'pie cuenta' }, menos, el('b', { textContent: elegidos }), mas));
+        return caja;
       }
+      // Tocar un producto solo lo selecciona: se suma recién con "Añadir uno".
+      const tocar = el('button', { type: 'button', className: 'tocar', onclick: () => { seleccionado = activo ? '' : p.nombre; pintarProductos(); } },
+        el('span', { className: 'nombre', textContent: nombre }));
+      tocar.setAttribute('aria-expanded', activo);
+      caja.append(tocar);
+      if (activo) {
+        const sumar = el('button', { type: 'button', className: 'sumar', textContent: 'Añadir uno', onclick: () => agregar(p) });
+        sumar.setAttribute('aria-label', 'Añadir un ' + nombre);
+        caja.append(sumar);
+      } else tocar.append(precio);
       return caja;
     }));
 }
@@ -213,6 +225,7 @@ function pintarBarra() {
 }
 
 function agregar(p) {
+  seleccionado = '';
   const igual = carrito.find((i) => i.producto === p.nombre && !i.grabado);
   if (igual) igual.cantidad++;
   else carrito.push({ producto: p.nombre, detalle: '', cantidad: 1, precio: p.precio, grabado: 0 });
