@@ -101,3 +101,10 @@ summary { min-height: 44px; display: flex; align-items: center; color: var(--alg
 #aviso.ver { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
 @media (max-width: 359px) { header img { display: none; } header { gap: 8px; } }
+
+#i-pasos { list-style: none; margin: 16px 0 20px; padding: 0; display: grid; gap: 16px; }
+#i-pasos li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: center; font-size: 18px; }
+#i-pasos svg, #i-pasos img { width: 48px; height: 48px; border-radius: 11px; }
+#i-pasos svg { padding: 11px; background: var(--papel); border: 1px solid var(--linea); fill: var(--algarrobo); }
+#i-pasos svg.linea { fill: none; stroke: var(--algarrobo); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#i-copiar { margin-bottom: 10px; }

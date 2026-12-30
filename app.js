@@ -635,9 +635,10 @@ async function conectar(e) {
       guardar('grabado', r.grabado);
       guardar('pendientes', r.pendientes || null);
       guardar('actualizado', Date.now());
-      history.replaceState(null, '', location.pathname);
+      if (!enSafari) history.replaceState(null, '', location.pathname);
       navigator.storage?.persist?.();
       pintar();
+      ofrecerInstalar();
     }
   } catch {
     error(navigator.onLine ? 'No pude conectar. Revisá el link y que al publicar el código hayas elegido acceso para cualquier persona.' : 'Para conectar por primera vez hace falta internet.');
@@ -646,8 +647,10 @@ async function conectar(e) {
   $('c-ok').textContent = 'Conectar';
 }
 
+const linkConectado = () => location.origin + location.pathname + '#c=' + codificar(leer('conexion', null));
+
 async function compartir() {
-  const link = location.origin + location.pathname + '#c=' + codificar(leer('conexion', null));
+  const link = linkConectado();
   try {
     if (navigator.share) await navigator.share({ title: 'Vendí · La Parecita', url: link });
     else {
@@ -657,6 +660,38 @@ async function compartir() {
   } catch (err) {
     if (err.name !== 'AbortError') $('h-aviso').textContent = 'No pude compartir el link desde este celular.';
   }
+}
+
+// ---------- Instalar en iPhone ----------
+// El ícono del iPhone no comparte lo guardado en Safari: arranca vacío. Sin manifest, el ícono abre
+// la dirección que estaba en pantalla, así que la conexión viaja ahí y la app se conecta sola.
+const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const enSafari = esIphone && !navigator.standalone; // En el navegador, todavía no desde el ícono.
+if (!esIphone) document.head.append(el('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+
+function mostrarInstalar() {
+  history.replaceState(history.state, '', linkConectado());
+  const ua = navigator.userAgent;
+  const safari = /Version\/\d+.*Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA|OPT\//.test(ua);
+  const nuevo = Number((ua.match(/Version\/(\d+)/) || [])[1]) >= 26;
+  $('i-pasos').hidden = !safari;
+  $('i-copiar').hidden = safari;
+  $('i-puntos').hidden = !nuevo;
+  $('i-intro').textContent = safari ? 'Ya está conectada. Faltan estos toques:' : 'Para instalarla hay que usar Safari. Copiá el link, abrí Safari y pegalo donde se escribe la dirección.';
+  abrirVentana($('d-instalar'));
+}
+
+function ofrecerInstalar() {
+  if (!enSafari || !leer('conexion', null) || sessionStorage.getItem('vendi.instalar')) return;
+  mostrarInstalar();
+}
+
+// Con el link de conexión no hay que tocar nada: se conecta sola.
+function conectarPorLink() {
+  if (leer('conexion', null) || !decodificar(location.hash)) return;
+  $('c-url').value = location.href;
+  revisarLink();
+  $('form-conectar').requestSubmit();
 }
 
 // ---------- Arranque ----------
@@ -679,14 +714,22 @@ $('guardar').onclick = guardarVenta;
 $('estado').onclick = () => { pintarHistorial(); $('h-aviso').textContent = ''; abrirVentana($('d-historial')); };
 $('actualizar').onclick = () => subir();
 $('compartir').onclick = compartir;
+$('instalar').hidden = !enSafari;
+$('instalar').onclick = () => { $('d-historial').close(); setTimeout(mostrarInstalar, 100); };
+$('i-copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(linkConectado()); $('i-copiar').textContent = 'Copiado. Pegalo en Safari'; } catch { $('i-copiar').textContent = 'No pude copiar el link'; }
+};
+$('d-instalar').addEventListener('close', () => sessionStorage.setItem('vendi.instalar', '1'));
 document.querySelectorAll('[data-cerrar]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-if (decodificar(location.hash)) { $('c-url').value = location.href; revisarLink(); }
 if (history.state?.ventana) history.replaceState(null, '');
 recuperarBorrador();
 pintar();
 subir();
-window.addEventListener('online', subir);
+conectarPorLink();
+ofrecerInstalar();
+window.addEventListener('hashchange', conectarPorLink);
+window.addEventListener('online', () => { conectarPorLink(); subir(); });
 window.addEventListener('offline', pintarEstado);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) subir(); });
 setInterval(() => { if (!document.hidden && leer('cola', []).length) subir(); }, 30000);

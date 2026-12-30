@@ -6,7 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2b201b">
 <title>Vendí · La Parecita</title>
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vendí">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- El manifest lo agrega app.js, menos en iPhone: ahí el ícono tiene que guardar la dirección abierta. -->
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" href="icono-192.png">
 <link rel="stylesheet" href="app.css">
@@ -78,6 +82,7 @@
   <p id="h-estado"></p>
   <button type="button" class="secundario" id="actualizar">Subir y actualizar ahora</button>
   <div id="historial"></div>
+  <button type="button" class="secundario" id="instalar" hidden>Poner Vendí en la pantalla de inicio</button>
   <button type="button" class="secundario" id="compartir">Conectar otro celular</button>
   <p id="h-aviso" role="status"></p>
 </dialog>
@@ -86,6 +91,19 @@
   <div class="cab"><h2 id="t-cuentas">Cuentas pendientes</h2><button type="button" class="cerrar" data-cerrar>Cerrar</button></div>
   <p id="k-total"></p>
   <div id="k-lista"></div>
+</dialog>
+
+<dialog id="d-instalar" aria-labelledby="t-instalar">
+  <div class="cab"><h2 id="t-instalar">Poné Vendí en tu iPhone</h2></div>
+  <p id="i-intro">Ya está conectada. Faltan estos toques:</p>
+  <ol id="i-pasos">
+    <li id="i-puntos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>Tocá los <b>tres puntos</b>, abajo a la derecha.</span></li>
+    <li><svg class="linea" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></svg><span id="i-compartir">Tocá <b>Compartir</b>.</span></li>
+    <li><svg class="linea" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/></svg><span>Bajá y tocá <b>Agregar a inicio</b>.</span></li>
+    <li><img src="icono-192.png" alt=""><span>Tocá <b>Agregar</b>. Listo, abrila siempre desde este ícono.</span></li>
+  </ol>
+  <button type="button" class="principal" id="i-copiar" hidden>Copiar el link</button>
+  <button type="button" class="secundario" data-cerrar>Ahora no, usarla en el navegador</button>
 </dialog>
 
 <div id="aviso" role="status"></div>
