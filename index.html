@@ -15,6 +15,7 @@
 <header>
   <img src="icono-192.png" alt="" width="40" height="40">
   <h1>Vendí</h1>
+  <button id="cuentas" type="button" hidden>Cuentas</button>
   <button id="estado" type="button" aria-live="polite"></button>
 </header>
 
@@ -44,6 +45,14 @@
   <div class="cab"><h2 id="t-venta">Revisá la venta</h2><button type="button" class="cerrar" data-cerrar>Volver</button></div>
   <div id="items"></div>
   <fieldset><legend>¿Cómo pagó?</legend><div class="chips" id="pagos"></div></fieldset>
+  <div id="deuda" hidden>
+    <div class="chips" id="cuotas"></div>
+    <div class="dos">
+      <label>Ya me dio <input id="p-dado" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label>Paga el <input id="p-cuando" type="date"></label>
+    </div>
+    <p id="p-resumen" role="status"></p>
+  </div>
   <details id="ajustes">
     <summary id="t-ajustes">Ajustes</summary>
     <div class="chips" id="porcentajes"></div>
@@ -55,11 +64,12 @@
     <p id="d-resumen" role="status"></p>
   </details>
   <details id="mas">
-    <summary>Cliente y nota (opcional)</summary>
-    <label>Cliente <input id="v-cliente" autocomplete="off" maxlength="80"></label>
+    <summary id="t-mas">Cliente y nota (opcional)</summary>
+    <label id="l-cliente">Cliente <input id="v-cliente" autocomplete="off" maxlength="80"></label>
     <label class="tilde"><input type="checkbox" id="v-empresa"> Es una empresa</label>
     <label>Nota <input id="v-nota" autocomplete="off" maxlength="300"></label>
   </details>
+  <p class="error" id="v-error" role="alert"></p>
   <button class="principal" id="guardar" type="button"></button>
 </dialog>
 
@@ -70,6 +80,12 @@
   <div id="historial"></div>
   <button type="button" class="secundario" id="compartir">Conectar otro celular</button>
   <p id="h-aviso" role="status"></p>
+</dialog>
+
+<dialog id="d-cuentas" aria-labelledby="t-cuentas">
+  <div class="cab"><h2 id="t-cuentas">Cuentas pendientes</h2><button type="button" class="cerrar" data-cerrar>Cerrar</button></div>
+  <p id="k-total"></p>
+  <div id="k-lista"></div>
 </dialog>
 
 <div id="aviso" role="status"></div>
