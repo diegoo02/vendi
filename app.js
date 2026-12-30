@@ -151,7 +151,8 @@ function pendientesDe(nombre) {
     if (op.tipo === 'venta') n += suma(op.venta.items);
     else {
       const v = historial.find((h) => h.id === op.id);
-      if (v) n -= suma(v.items);
+      // Una venta rechazada nunca descontó stock: anularla no lo devuelve.
+      if (v && !v.rechazada) n -= suma(v.items);
     }
   }
   return n;
@@ -188,6 +189,9 @@ async function subir() {
       ultimoError = '';
       const errores = new Map(r.errores.map((e) => [e.op, e.mensaje]));
       const hechas = new Set(r.hechas);
+      // Anular una venta que la planilla nunca anotó puede dar error: no hay nada para revisar.
+      const rechazadas = new Set(leer('historial', []).filter((v) => v.rechazada).map((v) => v.id));
+      for (const op of enviadas) if (op.tipo === 'anular' && errores.has(op.op) && rechazadas.has(op.id)) hechas.add(op.op);
       // Se vuelve a leer: pudo entrar otra venta mientras se subía.
       guardar('cola', leer('cola', [])
         .filter((op) => !hechas.has(op.op))
@@ -492,10 +496,14 @@ function guardarVenta() {
     avisar('El celular no tiene lugar para guardar la venta. Anotala aparte.');
     return;
   }
-  guardar('historial', [{ id: venta.id, hora: Date.now(), items: venta.items, cliente: venta.cliente, pago: forma }, ...leer('historial', [])].slice(0, MAX_HISTORIAL));
+  // La venta ya está en la cola: si el historial no entra, igual hay que cerrarla para que no se anote dos veces.
+  let enHistorial = true;
+  try {
+    guardar('historial', [{ id: venta.id, hora: Date.now(), items: venta.items, cliente: venta.cliente, pago: forma }, ...leer('historial', [])].slice(0, MAX_HISTORIAL));
+  } catch { enHistorial = false; }
   carrito = [];
   $('d-venta').close();
-  avisar(navigator.onLine ? 'Venta guardada' : 'Venta guardada en el celular. Se sube cuando haya señal.');
+  avisar(!enHistorial ? 'Venta guardada, pero el celular está lleno: no va a salir en tu lista.' : navigator.onLine ? 'Venta guardada' : 'Venta guardada en el celular. Se sube cuando haya señal.');
   pintar();
   subir();
 }
@@ -518,11 +526,13 @@ function pintarHistorial() {
   const historial = leer('historial', []);
   $('historial').replaceChildren(...(historial.length ? historial.map((v) => {
     const op = cola.find((o) => o.tipo === 'venta' && o.venta.id === v.id);
-    const estado = v.anulada ? 'Anulada' : op?.error ? 'No se pudo anotar: ' + op.error : op ? 'Falta subir' : 'En la planilla';
+    const sinAnular = cola.find((o) => o.tipo === 'anular' && o.id === v.id && o.error);
+    const estado = sinAnular ? 'No se pudo anular: ' + sinAnular.error : v.anulada ? 'Anulada' : op?.error ? 'No se pudo anotar: ' + op.error : op ? 'Falta subir' : 'En la planilla';
     const fila = el('div', { className: 'reg' }, el('div', {},
       el('p', { textContent: resumir(v.items) }),
-      el('small', { className: op?.error && !v.anulada ? 'mal' : '', textContent: [pesos(total(v.items)), v.cliente, v.pago, fecha(v.hora), estado].filter(Boolean).join(' · ') })));
-    if (!v.anulada) fila.append(el('button', { type: 'button', textContent: 'Anular', onclick: function () { anular(v.id, this); } }));
+      el('small', { className: sinAnular || (op?.error && !v.anulada) ? 'mal' : '', textContent: [pesos(total(v.items)), v.cliente, v.pago, fecha(v.hora), estado].filter(Boolean).join(' · ') })));
+    if (sinAnular) fila.append(el('button', { type: 'button', textContent: 'Dejarla', onclick: () => dejarAnotada(v.id) }));
+    else if (!v.anulada) fila.append(el('button', { type: 'button', textContent: 'Anular', onclick: function () { anular(v.id, this); } }));
     return fila;
   }) : [el('p', { className: 'vacio', textContent: 'Todavía no anotaste ventas desde este celular.' })]));
   // Un pago que la planilla rechazó se muestra acá para poder descartarlo.
@@ -538,12 +548,20 @@ function anular(id, boton) {
     return;
   }
   // La venta queda en la cola aunque falte subir: si ya había llegado, la anulación la borra.
+  const rechazada = leer('cola', []).some((o) => o.tipo === 'venta' && o.venta.id === id && o.error);
   encolar({ tipo: 'anular', id });
-  guardar('historial', leer('historial', []).map((v) => (v.id === id ? { ...v, anulada: true } : v)));
+  guardar('historial', leer('historial', []).map((v) => (v.id === id ? { ...v, anulada: true, rechazada } : v)));
   // Si la planilla la había rechazado, no hace falta insistir.
   guardar('cola', leer('cola', []).filter((o) => !(o.tipo === 'venta' && o.venta.id === id && o.error)));
   pintar();
   subir();
+}
+
+// La planilla no pudo anular la venta y se prefiere que siga anotada.
+function dejarAnotada(id) {
+  guardar('cola', leer('cola', []).filter((o) => !(o.tipo === 'anular' && o.id === id)));
+  guardar('historial', leer('historial', []).map((v) => (v.id === id ? { ...v, anulada: false } : v)));
+  pintar();
 }
 
 // ---------- Cuentas pendientes ----------
@@ -735,7 +753,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) subi
 setInterval(() => { if (!document.hidden && leer('cola', []).length) subir(); }, 30000);
 if ('serviceWorker' in navigator) {
   const habiaVersion = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js');
+  // La app instalada puede quedar días abierta: al volver a ella se fija si hay una versión nueva.
+  navigator.serviceWorker.register('sw.js').then((r) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) r.update().catch(() => {}); });
+  });
   // Cuando llega una versión nueva se recarga sola, salvo que haya una venta a medio cargar.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (habiaVersion && !carrito.length && !document.querySelector('dialog[open]')) location.reload();
